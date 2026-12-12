@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChronoPulse — Python Alarm Clock</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Hero Live Clock -->
+    <header class="hero">
+      <div class="hero-top">
+        <div class="brand">
+          <span class="brand-dot">⏰</span>
+          <h1>ChronoPulse</h1>
+        </div>
+        <div class="hero-actions">
+          <button id="btn-format" class="btn btn-ghost btn-sm">24H</button>
+          <button id="btn-theme" class="btn btn-ghost btn-sm">☀️</button>
+        </div>
+      </div>
+      <div class="clock-display" id="live-clock">00:00:00</div>
+      <div class="date-display" id="live-date">Loading date...</div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs" id="main-tabs">
+      <button class="tab active" data-tab="alarms">⏰ Alarms</button>
+      <button class="tab" data-tab="timer">⏳ Timer</button>
+      <button class="tab" data-tab="stopwatch">⏱️ Stopwatch</button>
+      <button class="tab" data-tab="world">🌍 World Clock</button>
+      <button class="tab" data-tab="pomodoro">🍅 Pomodoro</button>
+    </nav>
+
+    <!-- ALARMS PANEL -->
+    <section class="panel" id="panel-alarms">
+      <div class="card">
+        <div class="card-head">
+          <h2 id="alarm-form-title">Create Alarm</h2>
+          <label class="btn btn-ghost btn-sm">
+            🎵 Upload Custom Sound (.mp3/.wav)
+            <input type="file" id="input-sound-upload" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
+          </label>
+        </div>
+
+        <form id="alarm-form" class="form">
+          <input type="hidden" id="alarm-id" />
+          <div class="form-row">
+            <div class="field">
+              <label for="alarm-time">Time *</label>
+              <input type="time" id="alarm-time" required value="07:00" />
+            </div>
+            <div class="field grow">
+              <label for="alarm-label">Label</label>
+              <input type="text" id="alarm-label" placeholder="Wake up, Standup, Medication..." />
+            </div>
+            <div class="field">
+              <label for="alarm-snooze">Snooze (min)</label>
+              <input type="number" id="alarm-snooze" min="1" max="60" value="5" />
+            </div>
+          </div>
+
+          <div class="form-row align-end">
+            <div class="field grow">
+              <label>Repeat Weekdays <span class="muted">(leave empty for one-time)</span></label>
+              <div class="day-picker" id="day-picker">
+                <button type="button" class="day-btn" data-day="mon">Mon</button>
+                <button type="button" class="day-btn" data-day="tue">Tue</button>
+                <button type="button" class="day-btn" data-day="wed">Wed</button>
+                <button type="button" class="day-btn" data-day="thu">Thu</button>
+                <button type="button" class="day-btn" data-day="fri">Fri</button>
+                <button type="button" class="day-btn" data-day="sat">Sat</button>
+                <button type="button" class="day-btn" data-day="sun">Sun</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="alarm-tone">Alarm Sound</label>
+              <div class="inline-group">
+                <select id="alarm-tone"></select>
+                <button type="button" id="btn-preview-tone" class="btn btn-ghost btn-sm">▶ Test</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="btn-cancel-edit" class="btn btn-ghost hidden">Cancel Edit</button>
+            <button type="submit" class="btn btn-primary" id="btn-save-alarm">+ Save Alarm</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="alarm-list" class="alarm-list"></div>
+
+      <div class="card" id="custom-sounds-card">
+        <h3>Uploaded Custom Sounds</h3>
+        <div id="sound-list" class="sound-list"></div>
+      </div>
+    </section>
+
+    <!-- COUNTDOWN TIMER PANEL -->
+    <section class="panel hidden" id="panel-timer">
+      <div class="card center-card">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 220 220">
+            <circle class="ring-bg" cx="110" cy="110" r="98" />
+            <circle class="ring-fg" id="timer-ring" cx="110" cy="110" r="98" />
+          </svg>
+          <div class="ring-text" id="timer-display">00:05:00</div>
+        </div>
+
+        <div class="presets">
+          <button class="btn btn-ghost btn-sm" data-preset-sec="60">1m</button>
+          <button class="btn btn-ghost btn-sm" data-preset-sec="300">5m</button>
+          <button class="btn btn-ghost btn-sm" data-preset-sec="600">10m</button>
+          <button class="btn btn-ghost btn-sm" data-preset-sec="900">15m</button>
+          <button class="btn btn-ghost btn-sm" data-preset-sec="1800">30m</button>
+        </div>
+
+        <div class="timer-inputs">
+          <label>H <input type="number" id="timer-h" min="0" max="99" value="0" /></label>
+          <label>M <input type="number" id="timer-m" min="0" max="59" value="5" /></label>
+          <label>S <input type="number" id="timer-s" min="0" max="59" value="0" /></label>
+          <select id="timer-tone" title="Timer completion sound"></select>
+        </div>
+
+        <div class="actions-row">
+          <button id="btn-timer-start" class="btn btn-primary">▶ Start</button>
+          <button id="btn-timer-pause" class="btn btn-ghost">⏸ Pause</button>
+          <button id="btn-timer-reset" class="btn btn-ghost">↺ Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STOPWATCH PANEL -->
+    <section class="panel hidden" id="panel-stopwatch">
+      <div class="card center-card">
+        <div class="stopwatch-display" id="sw-display">00:00.00</div>
+        <div class="actions-row">
+          <button id="btn-sw-start" class="btn btn-primary">▶ Start</button>
+          <button id="btn-sw-lap" class="btn btn-ghost" disabled>🏁 Lap</button>
+          <button id="btn-sw-reset" class="btn btn-ghost">↺ Reset</button>
+        </div>
+        <div id="lap-list" class="lap-list"></div>
+      </div>
+    </section>
+
+    <!-- WORLD CLOCK PANEL -->
+    <section class="panel hidden" id="panel-world">
+      <div class="card">
+        <form id="world-form" class="form-row align-end">
+          <div class="field grow">
+            <label for="city-label">City Name</label>
+            <input type="text" id="city-label" placeholder="e.g. Paris, Toronto, Nairobi" required />
+          </div>
+          <div class="field grow">
+            <label for="city-tz">IANA Timezone</label>
+            <input type="text" id="city-tz" list="tz-suggestions" placeholder="e.g. Europe/Paris" required />
+            <datalist id="tz-suggestions">
+              <option value="UTC"></option>
+              <option value="Africa/Lagos"></option>
+              <option value="Africa/Nairobi"></option>
+              <option value="Africa/Johannesburg"></option>
+              <option value="Europe/London"></option>
+              <option value="Europe/Paris"></option>
+              <option value="Europe/Berlin"></option>
+              <option value="America/New_York"></option>
+              <option value="America/Chicago"></option>
+              <option value="America/Los_Angeles"></option>
+              <option value="America/Toronto"></option>
+              <option value="Asia/Dubai"></option>
+              <option value="Asia/Kolkata"></option>
+              <option value="Asia/Singapore"></option>
+              <option value="Asia/Tokyo"></option>
+              <option value="Australia/Sydney"></option>
+            </datalist>
+          </div>
+          <button type="submit" class="btn btn-primary">+ Add City</button>
+        </form>
+      </div>
+      <div id="world-grid" class="world-grid"></div>
+    </section>
+
+    <!-- POMODORO PANEL -->
+    <section class="panel hidden" id="panel-pomodoro">
+      <div class="card center-card">
+        <div class="pomo-modes">
+          <button class="btn btn-primary btn-sm pomo-mode" data-pomo="focus">Focus</button>
+          <button class="btn btn-ghost btn-sm pomo-mode" data-pomo="short">Short Break</button>
+          <button class="btn btn-ghost btn-sm pomo-mode" data-pomo="long">Long Break</button>
+        </div>
+
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 220 220">
+            <circle class="ring-bg" cx="110" cy="110" r="98" />
+            <circle class="ring-fg pomo-fg" id="pomo-ring" cx="110" cy="110" r="98" />
+          </svg>
+          <div class="ring-text" id="pomo-display">25:00</div>
+        </div>
+
+        <p class="muted" id="pomo-status">Completed focus sessions: 0</p>
+
+        <div class="timer-inputs">
+          <label>Focus (m) <input type="number" id="pomo-focus-m" min="1" max="120" value="25" /></label>
+          <label>Short (m) <input type="number" id="pomo-short-m" min="1" max="60" value="5" /></label>
+          <label>Long (m) <input type="number" id="pomo-long-m" min="1" max="60" value="15" /></label>
+        </div>
+
+        <div class="actions-row">
+          <button id="btn-pomo-start" class="btn btn-primary">▶ Start</button>
+          <button id="btn-pomo-pause" class="btn btn-ghost">⏸ Pause</button>
+          <button id="btn-pomo-reset" class="btn btn-ghost">↺ Reset</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Ringing Alarm Modal Overlay -->
+  <div id="ring-overlay" class="ring-overlay hidden" role="alertdialog" aria-modal="true">
+    <div class="ring-card">
+      <div class="ring-pulse">⏰</div>
+      <h2 id="ring-title">Alarm!</h2>
+      <p id="ring-time" class="ring-sub">07:00</p>
+      <div class="actions-row">
+        <button id="btn-ring-snooze" class="btn btn-ghost btn-lg">💤 Snooze</button>
+        <button id="btn-ring-stop" class="btn btn-danger btn-lg">✕ Stop Alarm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

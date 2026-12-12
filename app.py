@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Entry point for running ChronoPulse (python-alarm-clock)."""
+
+from __future__ import annotations
+
+import argparse
+import threading
+import webbrowser
+from pathlib import Path
+
+from alarm_app.server import create_server
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="ChronoPulse — Python Alarm Clock, Timer, Stopwatch, World Clock & Pomodoro."
+    )
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8002)
+    parser.add_argument("--db", default="data/alarms.db")
+    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument(
+        "--no-desktop-notify",
+        action="store_true",
+        help="Disable OS desktop notifications from the background watcher.",
+    )
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    server = create_server(
+        host=args.host,
+        port=args.port,
+        db_path=Path(args.db),
+        start_watcher=True,
+        desktop_notify=not args.no_desktop_notify,
+    )
+    url = f"http://{args.host}:{args.port}"
+    print(f"ChronoPulse Alarm Clock running at {url} (db: {args.db})")
+    print("Press Ctrl+C to stop.")
+    if not args.no_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down...")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
