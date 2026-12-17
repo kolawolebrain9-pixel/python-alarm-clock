@@ -1,309 +1,312 @@
+/* Takt — Braun / Dieter Rams Matte Stone & Signal Orange Design System */
 :root {
-  --bg: #090d16;
-  --surface: #121a2a;
-  --hover: #1d283d;
-  --border: #24324c;
-  --text: #f8fafc;
-  --muted: #94a3b8;
-  --primary: #8b5cf6;
-  --primary-hover: #7c3aed;
-  --accent: #06b6d4;
-  --danger: #ef4444;
-  --success: #10b981;
-  --radius: 14px;
+  --bg: #E8E6DF;
+  --surface: #F7F6F2;
+  --surface-alt: #EFECE4;
+  --dial-face: #181817;
+  --dial-ink: #F5F3EE;
+  --border: #D1CEC4;
+  --border-strong: #B8B4A8;
+  --ink: #181817;
+  --muted: #66635B;
+  --orange: #EA580C;
+  --orange-hover: #C2410C;
+  --olive: #3F6212;
+  --olive-soft: rgba(63, 98, 18, 0.14);
+  --danger: #B91C1C;
+  --font-sans: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 12px;
 }
 
-[data-theme="light"] {
-  --bg: #f1f5f9;
-  --surface: #ffffff;
-  --hover: #f8fafc;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --muted: #64748b;
-  --primary: #7c3aed;
-  --primary-hover: #6d28d9;
+[data-theme="dark"] {
+  --bg: #0E0E0D;
+  --surface: #171716;
+  --surface-alt: #20201E;
+  --dial-face: #080807;
+  --dial-ink: #F5F3EE;
+  --border: #2C2B28;
+  --border-strong: #3E3D39;
+  --ink: #F2EFE9;
+  --muted: #9B978E;
+  --orange: #F97316;
+  --orange-hover: #FB923C;
+  --olive: #84CC16;
+  --olive-soft: rgba(132, 204, 22, 0.16);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg);
-  color: var(--text);
+  color: var(--ink);
   min-height: 100vh;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-.container {
-  max-width: 960px;
+.ic-sm { width: 14px; height: 14px; flex-shrink: 0; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); font-size: 0.8rem; }
+
+.chassis {
+  max-width: 920px;
   margin: 0 auto;
-  padding: 24px 18px 60px;
+  padding: 20px 18px 64px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
-/* Hero */
-.hero {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(6, 182, 212, 0.12));
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 20px 24px 26px;
-  text-align: center;
-}
+/* Nightstand Mode */
+body.nightstand .topbar,
+body.nightstand .mode-bar,
+body.nightstand .panel { display: none !important; }
+body.nightstand .chassis { max-width: 100%; min-height: 100vh; justify-content: center; padding: 32px; }
+body.nightstand .instrument-deck { padding: 48px 36px; border-radius: 20px; }
+body.nightstand .readout-digits { font-size: clamp(3.6rem, 11vw, 6.8rem); }
 
-.hero-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
+/* Top Hardware Bar */
+.topbar {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
 }
-
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand-dot { font-size: 1.4rem; }
-.brand h1 { font-size: 1.15rem; font-weight: 700; }
-.hero-actions { display: flex; gap: 8px; }
-
-.clock-display {
-  font-size: clamp(2.6rem, 8vw, 4.4rem);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+.brand-led {
+  width: 9px; height: 9px; border-radius: 50%; background: var(--border-strong);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.brand-led.armed { background: var(--olive); box-shadow: 0 0 8px var(--olive); }
+.brand-name { font-weight: 700; font-size: 1.05rem; letter-spacing: 0.14em; }
+.brand-model { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+.top-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.next-pill {
+  font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600;
+  color: var(--olive); background: var(--olive-soft); padding: 4px 10px; border-radius: 999px;
 }
 
-.date-display {
-  color: var(--muted);
-  font-size: 0.98rem;
-  margin-top: 2px;
-}
-
-/* Tabs */
-.tabs {
+/* Instrument Deck (Braun Clock Faceplate) */
+.instrument-deck {
+  background: var(--dial-face);
+  color: var(--dial-ink);
+  border-radius: 16px;
+  padding: 26px 32px;
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-}
-
-.tab {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  padding: 9px 16px;
-  border-radius: 999px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 0.9rem;
-  transition: all 0.15s;
-}
-
-.tab.active {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
-}
-
-.panel { display: flex; flex-direction: column; gap: 16px; }
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 20px;
-}
-
-.center-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: 28px 20px;
-}
-
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
+  gap: 36px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  border: 1px solid #2A2A27;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
 }
 
-.form { display: flex; flex-direction: column; gap: 14px; }
+.analog-dial { width: 148px; height: 148px; flex-shrink: 0; }
+.dial-svg { width: 100%; height: 100%; }
+.dial-rim { fill: #121211; stroke: #33322E; stroke-width: 2; }
+.tick-major { stroke: #E5E2D9; stroke-width: 2.2; stroke-linecap: round; }
+.tick-minor { stroke: #57544D; stroke-width: 1.2; stroke-linecap: round; }
+.hand-hour { stroke: #F5F3EE; stroke-width: 4.5; stroke-linecap: round; }
+.hand-min { stroke: #F5F3EE; stroke-width: 3; stroke-linecap: round; }
+.hand-sec { stroke: var(--orange); stroke-width: 1.8; stroke-linecap: round; }
+.dial-pin { fill: var(--orange); }
+
+.digital-readout { text-align: left; }
+.readout-label {
+  font-size: 0.84rem; text-transform: uppercase; letter-spacing: 0.1em; color: #9E9B93;
+}
+.readout-digits {
+  font-family: var(--font-mono); font-size: clamp(2.4rem, 6vw, 4rem);
+  font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1.1;
+  margin: 4px 0 6px;
+}
+.readout-sub { display: flex; align-items: center; gap: 12px; font-family: var(--font-mono); font-size: 0.78rem; color: #9E9B93; }
+
+/* Mode Bar */
+.mode-bar {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+  background: var(--surface-alt); border: 1px solid var(--border);
+  border-radius: 10px; padding: 4px;
+}
+.mode-btn {
+  border: none; background: transparent; color: var(--muted);
+  padding: 9px 10px; border-radius: 7px; font-family: var(--font-sans);
+  font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.12s;
+}
+.mode-btn:hover { color: var(--ink); }
+.mode-btn.active {
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Cards & Forms */
+.panel { display: flex; flex-direction: column; gap: 14px; }
+.module-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px;
+}
+.center-stack { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 28px 20px; }
+.module-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  margin-bottom: 14px; flex-wrap: wrap;
+}
+.module-head h2, .module-head h3 { font-size: 1rem; font-weight: 700; }
+
+.alarm-form { display: flex; flex-direction: column; gap: 14px; }
 .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
 .align-end { align-items: flex-end; }
 .field { display: flex; flex-direction: column; gap: 5px; }
-.field.grow { flex: 1; min-width: 190px; }
-.field label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-.inline-group { display: flex; gap: 6px; }
+.grow { flex: 1; min-width: 190px; }
+.field label { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.inline-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 input, select {
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 9px 11px;
-  font-size: 0.92rem;
-  font-family: inherit;
+  font-family: var(--font-sans); background: var(--surface-alt); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 11px; font-size: 0.88rem;
 }
+input[type="time"] { font-family: var(--font-mono); font-weight: 600; }
+input:focus, select:focus { outline: 2px solid rgba(234, 88, 12, 0.25); border-color: var(--orange); }
 
-.day-picker { display: flex; gap: 6px; flex-wrap: wrap; }
+.day-picker { display: flex; gap: 5px; flex-wrap: wrap; }
 .day-btn {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  padding: 6px 11px;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
+  background: var(--surface-alt); border: 1px solid var(--border); color: var(--muted);
+  padding: 6px 10px; border-radius: 7px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
 }
-.day-btn.selected {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
-}
+.day-btn.selected { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 
-.form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.form-footer {
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px solid var(--border);
+}
+.inline-check { display: inline-flex; align-items: center; gap: 7px; font-size: 0.84rem; cursor: pointer; }
 
 /* Alarm Cards */
-.alarm-list { display: flex; flex-direction: column; gap: 10px; }
+.alarm-list { display: flex; flex-direction: column; gap: 8px; }
 .alarm-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 15px 18px; display: flex; justify-content: space-between; align-items: center;
+  gap: 14px; flex-wrap: wrap;
 }
-.alarm-card.disabled { opacity: 0.55; }
+.alarm-card.disabled { opacity: 0.52; }
 .alarm-time {
-  font-size: 2rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  font-family: var(--font-mono); font-size: 1.9rem; font-weight: 700;
+  font-variant-numeric: tabular-nums; line-height: 1.1;
 }
-.alarm-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.alarm-meta { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-size: 0.82rem; }
 .pill {
-  font-size: 0.75rem;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--muted);
+  font-family: var(--font-mono); font-size: 0.72rem; padding: 2px 8px;
+  border-radius: 6px; background: var(--surface-alt); border: 1px solid var(--border); color: var(--muted);
 }
-.pill-accent { border-color: var(--accent); color: var(--accent); }
 
-.alarm-right { display: flex; align-items: center; gap: 10px; }
-
-/* Toggle Switch */
-.switch { position: relative; display: inline-block; width: 46px; height: 26px; }
+/* Tactile Toggle Switch */
+.switch { position: relative; display: inline-block; width: 44px; height: 24px; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .slider {
-  position: absolute; inset: 0; cursor: pointer;
-  background: var(--border); border-radius: 999px; transition: 0.2s;
+  position: absolute; inset: 0; cursor: pointer; background: var(--border-strong);
+  border-radius: 999px; transition: 0.18s;
 }
 .slider::before {
-  content: ""; position: absolute; width: 20px; height: 20px; left: 3px; bottom: 3px;
-  background: #fff; border-radius: 50%; transition: 0.2s;
+  content: ""; position: absolute; width: 18px; height: 18px; left: 3px; bottom: 3px;
+  background: var(--surface); border-radius: 50%; transition: 0.18s;
 }
-.switch input:checked + .slider { background: var(--primary); }
+.switch input:checked + .slider { background: var(--orange); }
 .switch input:checked + .slider::before { transform: translateX(20px); }
 
-/* Custom Sounds */
-.sound-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* Custom Audio Chips */
+.sound-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .sound-chip {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 999px;
-  padding: 5px 12px; display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem;
+  background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 10px; display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem;
 }
 
 /* Circular Progress Ring (Timer & Pomodoro) */
-.ring-wrap { position: relative; width: 220px; height: 220px; display: grid; place-items: center; }
-.ring { width: 220px; height: 220px; transform: rotate(-90deg); }
-.ring-bg { fill: none; stroke: var(--border); stroke-width: 10; }
+.ring-dial { position: relative; width: 210px; height: 210px; display: grid; place-items: center; }
+.ring-svg { width: 210px; height: 210px; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--border); stroke-width: 8; }
 .ring-fg {
-  fill: none; stroke: var(--primary); stroke-width: 10; stroke-linecap: round;
-  stroke-dasharray: 615.75; stroke-dashoffset: 0; transition: stroke-dashoffset 0.3s linear;
+  fill: none; stroke: var(--orange); stroke-width: 8; stroke-linecap: round;
+  stroke-dasharray: 603.19; stroke-dashoffset: 0; transition: stroke-dashoffset 0.3s linear;
 }
-.pomo-fg { stroke: var(--accent); }
-.ring-text {
-  position: absolute; font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums;
-}
+.ring-digits { position: absolute; font-family: var(--font-mono); font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.presets, .actions-row, .pomo-modes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.timer-inputs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
-.timer-inputs label { display: flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--muted); }
-.timer-inputs input { width: 72px; text-align: center; }
+.preset-strip { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.hms-inputs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
+.hms-inputs label { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 0.76rem; color: var(--muted); }
+.hms-inputs input { width: 68px; text-align: center; font-family: var(--font-mono); }
+
+.cycle-dots { display: flex; gap: 8px; }
+.cycle-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); }
+.cycle-dot.done { background: var(--orange); }
 
 /* Stopwatch */
-.stopwatch-display {
-  font-size: clamp(2.5rem, 8vw, 4rem);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.lap-list { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 6px; }
+.sw-digits { font-family: var(--font-mono); font-size: clamp(2.4rem, 7vw, 3.8rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+.lap-list { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 6px; }
 .lap-row {
   display: flex; justify-content: space-between; padding: 8px 12px;
-  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-  font-variant-numeric: tabular-nums; font-size: 0.9rem;
+  background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px;
+  font-family: var(--font-mono); font-size: 0.84rem;
 }
-.lap-fast { border-color: var(--success); color: var(--success); }
+.lap-fast { border-color: var(--olive); color: var(--olive); }
 .lap-slow { border-color: var(--danger); color: var(--danger); }
 
 /* World Clock */
-.world-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.world-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .world-card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 16px; display: flex; flex-direction: column; gap: 4px; position: relative;
+  padding: 16px; position: relative; display: flex; flex-direction: column; gap: 4px;
 }
 .world-city { font-weight: 700; font-size: 1rem; }
-.world-tz { font-size: 0.76rem; color: var(--muted); }
-.world-time { font-size: 1.85rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.world-tz { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+.world-time { font-family: var(--font-mono); font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.world-badge {
+  display: inline-block; width: fit-content; font-family: var(--font-mono); font-size: 0.68rem;
+  padding: 2px 7px; border-radius: 999px; background: var(--surface-alt); border: 1px solid var(--border); color: var(--muted);
+}
 .world-del {
   position: absolute; top: 10px; right: 10px; background: none; border: none;
-  color: var(--muted); cursor: pointer;
+  color: var(--muted); cursor: pointer; padding: 3px;
 }
 .world-del:hover { color: var(--danger); }
 
-/* Buttons */
-.btn {
-  border: 1px solid transparent; border-radius: 9px; padding: 9px 15px;
-  font-size: 0.9rem; font-weight: 600; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+/* Tactile Hardware Buttons */
+.hw-btn {
+  background: var(--surface); border: 1px solid var(--border); color: var(--ink);
+  border-radius: 8px; padding: 6px 12px; font-family: var(--font-sans); font-size: 0.8rem;
+  font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
 }
-.btn-primary { background: var(--primary); color: #fff; }
-.btn-primary:hover { background: var(--primary-hover); }
-.btn-danger { background: var(--danger); color: #fff; }
-.btn-ghost { background: transparent; border-color: var(--border); color: var(--text); }
-.btn-ghost:hover { background: var(--hover); }
-.btn-sm { padding: 6px 11px; font-size: 0.8rem; }
-.btn-lg { padding: 12px 24px; font-size: 1rem; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.hw-btn:hover { border-color: var(--border-strong); background: var(--surface-alt); }
+.hw-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-signal {
+  background: var(--orange); border: 1px solid var(--orange); color: #fff;
+  border-radius: 8px; padding: 8px 16px; font-family: var(--font-sans); font-size: 0.84rem;
+  font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-signal:hover { background: var(--orange-hover); border-color: var(--orange-hover); }
+.hw-lg { padding: 11px 22px; font-size: 0.96rem; }
 
 /* Ringing Overlay */
 .ring-overlay {
-  position: fixed; inset: 0; z-index: 200;
-  background: rgba(9, 13, 22, 0.85); backdrop-filter: blur(6px);
-  display: grid; place-items: center; padding: 20px;
+  position: fixed; inset: 0; z-index: 200; background: rgba(24, 24, 23, 0.82);
+  backdrop-filter: blur(5px); display: grid; place-items: center; padding: 20px;
 }
 .ring-card {
-  background: var(--surface); border: 2px solid var(--danger);
-  border-radius: 20px; padding: 36px 40px; text-align: center;
-  max-width: 420px; width: 100%;
-  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  background: var(--surface); border: 2px solid var(--orange); border-radius: 18px;
+  padding: 36px; text-align: center; max-width: 400px; width: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
-.ring-pulse { font-size: 3.4rem; animation: pulse 0.8s infinite alternate; }
-.ring-sub { font-size: 2.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-@keyframes pulse { from { transform: scale(1); } to { transform: scale(1.18); } }
+.ring-beacon {
+  font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.12em;
+  color: #fff; background: var(--orange); padding: 4px 12px; border-radius: 999px;
+}
+.ring-time { font-family: var(--font-mono); font-size: 2.8rem; font-weight: 700; }
 
 .toast {
-  position: fixed; bottom: 20px; right: 20px; background: var(--surface);
-  border: 1px solid var(--primary); color: var(--text); padding: 10px 16px;
-  border-radius: 10px; z-index: 300; font-size: 0.88rem;
+  position: fixed; bottom: 20px; right: 20px; background: var(--ink); color: var(--bg);
+  padding: 10px 16px; border-radius: 999px; font-size: 0.83rem; font-weight: 500; z-index: 300;
 }
 
-.muted { color: var(--muted); font-size: 0.82rem; }
-.hidden { display: none !important; }
+@media (max-width: 680px) {
+  .mode-bar { grid-template-columns: repeat(3, 1fr); }
+  .instrument-deck { gap: 20px; text-align: center; }
+  .digital-readout { text-align: center; }
+  .readout-sub { justify-content: center; }
+}

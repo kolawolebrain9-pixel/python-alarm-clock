@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from datetime import datetime, timedelta
 import json
 import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Iterator
 
 VALID_DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-BUILTIN_TONES = ("classic_bell", "digital_beep", "gentle_chime", "radar")
+BUILTIN_TONES = ("classic_bell", "warm_marimba", "digital_pulse", "soft_dawn")
 DEFAULT_WORLD_CITIES = [
     ("Lagos", "Africa/Lagos"),
     ("London", "Europe/London"),
     ("New York", "America/New_York"),
     ("Tokyo", "Asia/Tokyo"),
-    ("Dubai", "Asia/Dubai"),
+    ("Zurich", "Europe/Zurich"),
 ]
 
 
@@ -108,6 +108,7 @@ class AlarmStore:
                     days_json TEXT NOT NULL DEFAULT '[]',
                     tone TEXT NOT NULL DEFAULT 'classic_bell',
                     snooze_minutes INTEGER NOT NULL DEFAULT 5,
+                    fade_in INTEGER NOT NULL DEFAULT 1,
                     enabled INTEGER NOT NULL DEFAULT 1,
                     ringing INTEGER NOT NULL DEFAULT 0,
                     snoozed_until TEXT,
@@ -130,6 +131,10 @@ class AlarmStore:
                 );
                 """
             )
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(alarms)").fetchall()}
+            if "fade_in" not in cols:
+                conn.execute("ALTER TABLE alarms ADD COLUMN fade_in INTEGER NOT NULL DEFAULT 1")
+
             count = conn.execute("SELECT COUNT(*) FROM world_cities").fetchone()[0]
             if count == 0:
                 for label, tz in DEFAULT_WORLD_CITIES:
@@ -157,6 +162,7 @@ class AlarmStore:
             "days": days,
             "tone": row["tone"],
             "snooze_minutes": row["snooze_minutes"],
+            "fade_in": bool(row["fade_in"]),
             "enabled": bool(row["enabled"]),
             "ringing": bool(row["ringing"]),
             "snoozed_until": row["snoozed_until"],
@@ -182,6 +188,7 @@ class AlarmStore:
         days = normalize_days(data.get("days"))
         tone = str(data.get("tone", "classic_bell")).strip() or "classic_bell"
         snooze_minutes = max(1, min(60, int(data.get("snooze_minutes", 5))))
+        fade_in = 1 if data.get("fade_in", True) else 0
         enabled = 1 if data.get("enabled", True) else 0
         now = _now_iso()
 
@@ -189,10 +196,10 @@ class AlarmStore:
             cur = conn.execute(
                 """
                 INSERT INTO alarms (
-                    label, time_hm, days_json, tone, snooze_minutes, enabled, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    label, time_hm, days_json, tone, snooze_minutes, fade_in, enabled, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (label, time_hm, json.dumps(days), tone, snooze_minutes, enabled, now),
+                (label, time_hm, json.dumps(days), tone, snooze_minutes, fade_in, enabled, now),
             )
             alarm_id = cur.lastrowid
 
@@ -207,28 +214,40 @@ class AlarmStore:
 
         time_hm = (
             normalize_time_hm(str(data["time_hm"]))
-            if "time_hm" in data
+            if "time_hm" in data and data["time_hm"] is not None
             else existing["time_hm"]
         )
         label = (
             (str(data["label"]).strip() or "Alarm")
-            if "label" in data
+            if "label" in data and data["label"] is not None
             else existing["label"]
         )
-        days = normalize_days(data["days"]) if "days" in data else existing["days"]
+        days = (
+            normalize_days(data["days"])
+            if "days" in data and data["days"] is not None
+            else existing["days"]
+        )
         tone = (
             (str(data["tone"]).strip() or "classic_bell")
-            if "tone" in data
+            if "tone" in data and data["tone"] is not None
             else existing["tone"]
         )
         snooze_minutes = (
             max(1, min(60, int(data["snooze_minutes"])))
-            if "snooze_minutes" in data
+            if "snooze_minutes" in data and data["snooze_minutes"] is not None
             else existing["snooze_minutes"]
         )
-        enabled = int(bool(data["enabled"])) if "enabled" in data else int(existing["enabled"])
+        fade_in = (
+            int(bool(data["fade_in"]))
+            if "fade_in" in data and data["fade_in"] is not None
+            else int(existing["fade_in"])
+        )
+        enabled = (
+            int(bool(data["enabled"]))
+            if "enabled" in data and data["enabled"] is not None
+            else int(existing["enabled"])
+        )
 
-        # Clear ringing/snooze if disabling or changing schedule
         reset_trigger = (not enabled) or ("time_hm" in data) or ("days" in data)
 
         with self._connect() as conn:
@@ -237,21 +256,21 @@ class AlarmStore:
                     """
                     UPDATE alarms
                     SET label = ?, time_hm = ?, days_json = ?, tone = ?,
-                        snooze_minutes = ?, enabled = ?, ringing = 0,
+                        snooze_minutes = ?, fade_in = ?, enabled = ?, ringing = 0,
                         snoozed_until = NULL, last_triggered_key = NULL
                     WHERE id = ?
                     """,
-                    (label, time_hm, json.dumps(days), tone, snooze_minutes, enabled, alarm_id),
+                    (label, time_hm, json.dumps(days), tone, snooze_minutes, fade_in, enabled, alarm_id),
                 )
             else:
                 conn.execute(
                     """
                     UPDATE alarms
                     SET label = ?, time_hm = ?, days_json = ?, tone = ?,
-                        snooze_minutes = ?, enabled = ?
+                        snooze_minutes = ?, fade_in = ?, enabled = ?
                     WHERE id = ?
                     """,
-                    (label, time_hm, json.dumps(days), tone, snooze_minutes, enabled, alarm_id),
+                    (label, time_hm, json.dumps(days), tone, snooze_minutes, fade_in, enabled, alarm_id),
                 )
 
         return self.get_alarm(alarm_id)
@@ -270,7 +289,6 @@ class AlarmStore:
         day_now = VALID_DAYS[ref.weekday()]
         minute_key = ref.strftime("%Y-%m-%dT%H:%M")
 
-        newly_triggered: list[dict[str, Any]] = []
         with self._connect() as conn:
             rows = conn.execute("SELECT * FROM alarms WHERE enabled = 1").fetchall()
             for row in rows:
@@ -295,7 +313,6 @@ class AlarmStore:
                         """,
                         (minute_key, row["id"]),
                     )
-                    newly_triggered.append(self._serialize_alarm(row, now=ref))
 
             ringing_rows = conn.execute(
                 "SELECT * FROM alarms WHERE ringing = 1 ORDER BY id ASC"
@@ -321,7 +338,6 @@ class AlarmStore:
         alarm = self.get_alarm(alarm_id)
         if not alarm:
             return None
-        # Auto-disable one-time alarms after dismissal; keep recurring alarms enabled.
         keep_enabled = 1 if alarm["days"] else 0
         with self._connect() as conn:
             conn.execute(

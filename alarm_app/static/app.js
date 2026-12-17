@@ -2,15 +2,24 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
 
+  const SVG = {
+    sun: '<svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+    moon: '<svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    x: '<svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    trash: '<svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    edit: '<svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+    play: '<svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
+  };
+
   const BUILTIN_TONES = [
     { value: "classic_bell", label: "Classic Bell" },
-    { value: "digital_beep", label: "Digital Beep" },
-    { value: "gentle_chime", label: "Gentle Chime" },
-    { value: "radar", label: "Radar Pulse" },
+    { value: "warm_marimba", label: "Warm Marimba" },
+    { value: "digital_pulse", label: "Digital Pulse" },
+    { value: "soft_dawn", label: "Soft Dawn" },
   ];
 
   const state = {
-    use24h: localStorage.getItem("cp_24h") !== "0",
+    use24h: localStorage.getItem("takt_24h") !== "0",
     alarms: [],
     sounds: [],
     worldCities: [],
@@ -39,34 +48,51 @@
       ...opts,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
     return data;
   }
 
-  // ── Web Audio + Custom Audio Engine ─────────────────────────────────────
+  // ── Analog Dial Ticks ───────────────────────────────────────────────────
+
+  (function buildDialTicks() {
+    const g = $("#dial-ticks");
+    let svg = "";
+    for (let i = 0; i < 60; i++) {
+      const ang = (i * 6 * Math.PI) / 180;
+      const isMajor = i % 5 === 0;
+      const r1 = isMajor ? 80 : 85;
+      const r2 = 90;
+      const x1 = 100 + r1 * Math.sin(ang);
+      const y1 = 100 - r1 * Math.cos(ang);
+      const x2 = 100 + r2 * Math.sin(ang);
+      const y2 = 100 - r2 * Math.cos(ang);
+      svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="${isMajor ? "tick-major" : "tick-minor"}" />`;
+    }
+    g.innerHTML = svg;
+  })();
+
+  // ── Web Audio + Fade-In Engine ──────────────────────────────────────────
 
   let audioCtx = null;
   let ringLoopTimer = null;
   let activeAudioEl = null;
 
   function ensureAudioCtx() {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
     return audioCtx;
   }
 
-  function playSynthBurst(tone) {
+  function playSynthBurst(tone, gainScale = 1.0) {
     const ctx = ensureAudioCtx();
     const now = ctx.currentTime;
 
-    const note = (freq, start, dur, type = "sine", gainVal = 0.22) => {
+    const note = (freq, start, dur, type = "sine", baseGain = 0.2) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now + start);
-      g.gain.setValueAtTime(gainVal, now + start);
+      g.gain.setValueAtTime(Math.max(0.01, baseGain * gainScale), now + start);
       g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
       osc.connect(g);
       g.connect(ctx.destination);
@@ -74,21 +100,20 @@
       osc.stop(now + start + dur);
     };
 
-    if (tone === "digital_beep") {
-      [0, 0.16, 0.32, 0.48].forEach((t) => note(1046, t, 0.11, "square", 0.14));
-    } else if (tone === "gentle_chime") {
-      note(523.25, 0, 0.45, "sine", 0.2);
-      note(659.25, 0.22, 0.5, "sine", 0.2);
-      note(783.99, 0.44, 0.65, "sine", 0.2);
-    } else if (tone === "radar") {
-      note(720, 0, 0.22, "sawtooth", 0.14);
-      note(960, 0.26, 0.22, "sawtooth", 0.14);
-      note(720, 0.52, 0.22, "sawtooth", 0.14);
+    if (tone === "digital_pulse") {
+      [0, 0.16, 0.32, 0.48].forEach((t) => note(1046, t, 0.11, "square", 0.13));
+    } else if (tone === "warm_marimba") {
+      note(440, 0, 0.35, "triangle", 0.22);
+      note(554.37, 0.18, 0.38, "triangle", 0.22);
+      note(659.25, 0.36, 0.48, "triangle", 0.22);
+    } else if (tone === "soft_dawn") {
+      note(392, 0, 0.55, "sine", 0.18);
+      note(493.88, 0.25, 0.6, "sine", 0.18);
+      note(587.33, 0.5, 0.7, "sine", 0.18);
     } else {
-      // classic_bell
-      [0, 0.12, 0.24, 0.36, 0.48].forEach((t) => {
-        note(1318, t, 0.1, "triangle", 0.25);
-        note(1760, t, 0.1, "sine", 0.14);
+      [0, 0.12, 0.24, 0.36].forEach((t) => {
+        note(1318, t, 0.1, "triangle", 0.22);
+        note(1760, t, 0.1, "sine", 0.12);
       });
     }
   }
@@ -105,33 +130,54 @@
     }
   }
 
-  function playTone(tone, loop = false) {
+  function playTone(tone, loop = false, fadeIn = false) {
     stopAudio();
     if (tone && tone.startsWith("custom:")) {
-      const filename = tone.slice("custom:".length);
+      const filename = tone.slice(7);
       activeAudioEl = new Audio(`/api/sounds/${encodeURIComponent(filename)}`);
       activeAudioEl.loop = loop;
-      activeAudioEl.play().catch(() => playSynthBurst("classic_bell"));
+      if (fadeIn && loop) {
+        activeAudioEl.volume = 0.15;
+        let step = 0;
+        ringLoopTimer = setInterval(() => {
+          if (!activeAudioEl) return;
+          step += 1;
+          activeAudioEl.volume = Math.min(1.0, 0.15 + step * 0.12);
+        }, 1200);
+      }
+      activeAudioEl.play().catch(() => playSynthBurst("classic_bell", 1.0));
       return;
     }
-    playSynthBurst(tone || "classic_bell");
+
+    let level = fadeIn && loop ? 0.2 : 1.0;
+    playSynthBurst(tone || "classic_bell", level);
     if (loop) {
-      ringLoopTimer = setInterval(() => playSynthBurst(tone || "classic_bell"), 1300);
+      ringLoopTimer = setInterval(() => {
+        if (fadeIn) level = Math.min(1.0, level + 0.15);
+        playSynthBurst(tone || "classic_bell", level);
+      }, 1300);
     }
   }
 
-  // ── Live Hero Clock & World Clock ───────────────────────────────────────
+  // ── Clock Tick ──────────────────────────────────────────────────────────
 
   function formatHM(hm) {
     if (state.use24h) return hm;
     const [h, m] = hm.split(":").map(Number);
     const suffix = h >= 12 ? "PM" : "AM";
-    const h12 = h % 12 || 12;
-    return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
+    return `${String(h % 12 || 12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
   }
 
   function tickClocks() {
     const now = new Date();
+    const s = now.getSeconds();
+    const m = now.getMinutes();
+    const h = now.getHours() % 12;
+
+    $("#hand-sec").setAttribute("transform", `rotate(${s * 6} 100 100)`);
+    $("#hand-min").setAttribute("transform", `rotate(${m * 6 + s * 0.1} 100 100)`);
+    $("#hand-hour").setAttribute("transform", `rotate(${h * 30 + m * 0.5} 100 100)`);
+
     $("#live-clock").textContent = now.toLocaleTimeString([], {
       hour12: !state.use24h,
       hour: "2-digit",
@@ -140,23 +186,30 @@
     });
     $("#live-date").textContent = now.toLocaleDateString([], {
       weekday: "long",
-      year: "numeric",
       month: "long",
       day: "numeric",
+      year: "numeric",
     });
+    $("#tz-name").textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
 
-    $$("[data-world-tz]").forEach((el) => {
-      const tz = el.dataset.worldTz;
+    $$("[data-world-tz]").forEach((card) => {
+      const tz = card.dataset.worldTz;
+      const timeEl = card.querySelector(".world-time");
+      const badgeEl = card.querySelector(".world-badge");
       try {
-        el.textContent = now.toLocaleTimeString([], {
+        timeEl.textContent = now.toLocaleTimeString([], {
           timeZone: tz,
           hour12: !state.use24h,
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
         });
+        const hr = Number(
+          new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hour12: false }).format(now)
+        );
+        badgeEl.textContent = hr >= 6 && hr < 18 ? "Daylight" : "Night";
       } catch {
-        el.textContent = "Invalid TZ";
+        timeEl.textContent = "Invalid TZ";
       }
     });
   }
@@ -166,52 +219,63 @@
   function renderToneSelects() {
     const options = [
       ...BUILTIN_TONES.map((t) => `<option value="${t.value}">${esc(t.label)}</option>`),
-      ...state.sounds.map(
-        (s) => `<option value="custom:${esc(s.filename)}">🎵 ${esc(s.name)}</option>`
-      ),
+      ...state.sounds.map((s) => `<option value="custom:${esc(s.filename)}">${esc(s.name)}</option>`),
     ].join("");
-
-    const prevAlarm = $("#alarm-tone").value;
-    const prevTimer = $("#timer-tone").value;
+    const p1 = $("#alarm-tone").value;
+    const p2 = $("#timer-tone").value;
     $("#alarm-tone").innerHTML = options;
     $("#timer-tone").innerHTML = options;
-    if (prevAlarm) $("#alarm-tone").value = prevAlarm;
-    if (prevTimer) $("#timer-tone").value = prevTimer;
+    if (p1) $("#alarm-tone").value = p1;
+    if (p2) $("#timer-tone").value = p2;
   }
 
   function renderSounds() {
     const box = $("#sound-list");
     if (!state.sounds.length) {
-      box.innerHTML = `<span class="muted">No custom audio uploaded yet. Upload .mp3/.wav above to use your own sound.</span>`;
+      box.innerHTML = `<span class="muted">No custom audio uploaded yet. Supports .mp3, .wav, .ogg, .m4a.</span>`;
       return;
     }
     box.innerHTML = state.sounds
       .map(
         (s) => `
       <span class="sound-chip">
-        <span>🎵 ${esc(s.name)}</span>
-        <button class="btn btn-ghost btn-sm" data-play-sound="custom:${esc(s.filename)}">▶</button>
-        <button class="btn btn-ghost btn-sm" data-del-sound="${s.id}">✕</button>
+        <span>${esc(s.name)}</span>
+        <button type="button" class="hw-btn" data-play-sound="custom:${esc(s.filename)}" aria-label="Preview">${SVG.play}</button>
+        <button type="button" class="hw-btn" data-del-sound="${s.id}" aria-label="Delete">${SVG.x}</button>
       </span>`
       )
       .join("");
   }
 
-  function toneDisplayName(val) {
-    const built = BUILTIN_TONES.find((t) => t.value === val);
-    if (built) return built.label;
+  function toneName(val) {
+    const b = BUILTIN_TONES.find((t) => t.value === val);
+    if (b) return b.label;
     if (val.startsWith("custom:")) {
-      const fn = val.slice(7);
-      const found = state.sounds.find((s) => s.filename === fn);
-      return found ? `🎵 ${found.name}` : "Custom Sound";
+      const s = state.sounds.find((x) => x.filename === val.slice(7));
+      return s ? s.name : "Custom Audio";
     }
     return val;
   }
 
+  function updateNextAlarmIndicator() {
+    const enabled = state.alarms.filter((a) => a.enabled && a.next_trigger);
+    $("#armed-led").classList.toggle("armed", enabled.length > 0);
+    const pill = $("#next-alarm-pill");
+    if (!enabled.length) {
+      pill.classList.add("hidden");
+      return;
+    }
+    enabled.sort((a, b) => a.next_trigger.localeCompare(b.next_trigger));
+    const nxt = enabled[0];
+    pill.textContent = `Next: ${formatHM(nxt.time_hm)} (${nxt.label})`;
+    pill.classList.remove("hidden");
+  }
+
   function renderAlarms() {
+    updateNextAlarmIndicator();
     const list = $("#alarm-list");
     if (!state.alarms.length) {
-      list.innerHTML = `<div class="card"><p class="muted">No alarms set yet. Create one above!</p></div>`;
+      list.innerHTML = `<div class="module-card"><p class="muted">No alarms configured yet. Set one above.</p></div>`;
       return;
     }
     list.innerHTML = state.alarms
@@ -222,15 +286,15 @@
           <div class="alarm-time">${esc(formatHM(a.time_hm))}</div>
           <div class="alarm-meta">
             <strong>${esc(a.label)}</strong>
-            <span class="pill">${a.days.length ? a.days.map((d) => d.toUpperCase()).join(", ") : "One-time"}</span>
-            <span class="pill">${esc(toneDisplayName(a.tone))}</span>
+            <span class="pill">${a.days.length ? a.days.map((d) => d.toUpperCase()).join(" · ") : "One-time"}</span>
+            <span class="pill">${esc(toneName(a.tone))}</span>
+            ${a.fade_in ? `<span class="pill">Fade-in</span>` : ""}
             <span class="pill">Snooze ${a.snooze_minutes}m</span>
-            ${a.snoozed_until ? `<span class="pill pill-accent">Snoozed until ${esc(a.snoozed_until.slice(11))}</span>` : ""}
           </div>
         </div>
-        <div class="alarm-right">
-          <button class="btn btn-ghost btn-sm" data-edit-alarm="${a.id}">✏️</button>
-          <button class="btn btn-ghost btn-sm" data-del-alarm="${a.id}">🗑️</button>
+        <div class="inline-row">
+          <button type="button" class="hw-btn" data-edit-alarm="${a.id}" aria-label="Edit">${SVG.edit}</button>
+          <button type="button" class="hw-btn" data-del-alarm="${a.id}" aria-label="Delete">${SVG.trash}</button>
           <label class="switch">
             <input type="checkbox" data-toggle-alarm="${a.id}" ${a.enabled ? "checked" : ""} />
             <span class="slider"></span>
@@ -257,20 +321,18 @@
         const top = ringing[0];
         if (!state.activeRing || state.activeRing.id !== top.id) {
           state.activeRing = top;
-          $("#ring-title").textContent = top.label || "Alarm!";
+          $("#ring-title").textContent = top.label || "Alarm";
           $("#ring-time").textContent = formatHM(top.time_hm);
-          $("#btn-ring-snooze").textContent = `💤 Snooze ${top.snooze_minutes}m`;
+          $("#btn-ring-snooze").textContent = `Snooze ${top.snooze_minutes}m`;
           $("#ring-overlay").classList.remove("hidden");
-          playTone(top.tone, true);
+          playTone(top.tone, true, Boolean(top.fade_in));
         }
       } else if (state.activeRing) {
         state.activeRing = null;
         $("#ring-overlay").classList.add("hidden");
         stopAudio();
       }
-    } catch {
-      // Ignore transient errors
-    }
+    } catch { /* ignore */ }
   }
 
   // ── World Clock ─────────────────────────────────────────────────────────
@@ -281,20 +343,21 @@
     $("#world-grid").innerHTML = cities
       .map(
         (c) => `
-      <div class="world-card">
-        <button class="world-del" data-del-city="${c.id}" title="Remove">✕</button>
+      <div class="world-card" data-world-tz="${esc(c.timezone)}">
+        <button type="button" class="world-del" data-del-city="${c.id}" aria-label="Remove">${SVG.x}</button>
         <div class="world-city">${esc(c.label)}</div>
         <div class="world-tz">${esc(c.timezone)}</div>
-        <div class="world-time" data-world-tz="${esc(c.timezone)}">--:--:--</div>
+        <div class="world-time">--:--:--</div>
+        <span class="world-badge">Daylight</span>
       </div>`
       )
       .join("");
     tickClocks();
   }
 
-  // ── Countdown Timer ─────────────────────────────────────────────────────
+  // ── Timer ───────────────────────────────────────────────────────────────
 
-  const RING_CIRC = 2 * Math.PI * 98;
+  const RING_CIRC = 2 * Math.PI * 96;
   let timerTotal = 300;
   let timerRemaining = 300;
   let timerInterval = null;
@@ -309,10 +372,7 @@
   }
 
   function syncTimerFromInputs() {
-    const h = Math.max(0, Number($("#timer-h").value) || 0);
-    const m = Math.max(0, Number($("#timer-m").value) || 0);
-    const s = Math.max(0, Number($("#timer-s").value) || 0);
-    timerTotal = h * 3600 + m * 60 + s;
+    timerTotal = (Number($("#timer-h").value) || 0) * 3600 + (Number($("#timer-m").value) || 0) * 60 + (Number($("#timer-s").value) || 0);
     timerRemaining = timerTotal;
     renderTimer();
   }
@@ -325,7 +385,7 @@
   let swRaf = null;
   let swLaps = [];
 
-  function fmtStopwatch(ms) {
+  function fmtSw(ms) {
     const mins = Math.floor(ms / 60000);
     const secs = Math.floor((ms % 60000) / 1000);
     const centis = Math.floor((ms % 1000) / 10);
@@ -334,36 +394,21 @@
 
   function renderStopwatch() {
     const total = swRunning ? swElapsedMs + (performance.now() - swStartMs) : swElapsedMs;
-    $("#sw-display").textContent = fmtStopwatch(total);
+    $("#sw-display").textContent = fmtSw(total);
     if (swRunning) swRaf = requestAnimationFrame(renderStopwatch);
   }
 
   function renderLaps() {
-    if (!swLaps.length) {
-      $("#lap-list").innerHTML = "";
-      return;
-    }
+    if (!swLaps.length) { $("#lap-list").innerHTML = ""; return; }
     const splits = swLaps.map((l) => l.split);
-    const fastest = Math.min(...splits);
-    const slowest = Math.max(...splits);
+    const fast = Math.min(...splits);
+    const slow = Math.max(...splits);
     $("#lap-list").innerHTML = swLaps
       .slice()
       .reverse()
       .map((l) => {
-        const cls =
-          swLaps.length > 1
-            ? l.split === fastest
-              ? "lap-fast"
-              : l.split === slowest
-                ? "lap-slow"
-                : ""
-            : "";
-        return `
-        <div class="lap-row ${cls}">
-          <span>Lap #${l.num}</span>
-          <span>+${fmtStopwatch(l.split)}</span>
-          <strong>${fmtStopwatch(l.total)}</strong>
-        </div>`;
+        const cls = swLaps.length > 1 ? (l.split === fast ? "lap-fast" : l.split === slow ? "lap-slow" : "") : "";
+        return `<div class="lap-row ${cls}"><span>Lap ${l.num}</span><span>+${fmtSw(l.split)}</span><strong>${fmtSw(l.total)}</strong></div>`;
       })
       .join("");
   }
@@ -376,40 +421,37 @@
   let pomoTimer = null;
   let pomoSessions = 0;
 
-  function getPomoDuration(mode) {
-    if (mode === "short") return Math.max(1, Number($("#pomo-short-m").value) || 5) * 60;
-    if (mode === "long") return Math.max(1, Number($("#pomo-long-m").value) || 15) * 60;
-    return Math.max(1, Number($("#pomo-focus-m").value) || 25) * 60;
-  }
-
   function renderPomo() {
     const m = Math.floor(pomoRemaining / 60);
     const s = pomoRemaining % 60;
     $("#pomo-display").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    const ratio = pomoTotal > 0 ? pomoRemaining / pomoTotal : 0;
-    $("#pomo-ring").style.strokeDashoffset = String(RING_CIRC * (1 - ratio));
+    $("#pomo-ring").style.strokeDashoffset = String(RING_CIRC * (1 - (pomoTotal > 0 ? pomoRemaining / pomoTotal : 0)));
     $("#pomo-status").textContent = `Completed focus sessions: ${pomoSessions}`;
+    const cyclePos = pomoSessions % 4;
+    $("#pomo-dots").innerHTML = [0, 1, 2, 3]
+      .map((i) => `<span class="cycle-dot ${i < cyclePos || (pomoSessions > 0 && cyclePos === 0) ? "done" : ""}"></span>`)
+      .join("");
   }
 
   function setPomoMode(mode) {
     clearInterval(pomoTimer);
     pomoTimer = null;
     pomoMode = mode;
-    pomoTotal = getPomoDuration(mode);
+    const mins = mode === "short" ? Number($("#pomo-short-m").value) || 5 : mode === "long" ? Number($("#pomo-long-m").value) || 15 : Number($("#pomo-focus-m").value) || 25;
+    pomoTotal = Math.max(1, mins) * 60;
     pomoRemaining = pomoTotal;
     $$(".pomo-mode").forEach((b) => {
-      const active = b.dataset.pomo === mode;
-      b.classList.toggle("btn-primary", active);
-      b.classList.toggle("btn-ghost", !active);
+      const act = b.dataset.pomo === mode;
+      b.className = `${act ? "btn-signal" : "hw-btn"} pomo-mode`;
     });
     renderPomo();
   }
 
   // ── Event Wiring ────────────────────────────────────────────────────────
 
-  $$("#main-tabs .tab").forEach((tab) => {
+  $$("#main-tabs .mode-btn").forEach((tab) => {
     tab.addEventListener("click", () => {
-      $$("#main-tabs .tab").forEach((t) => t.classList.remove("active"));
+      $$("#main-tabs .mode-btn").forEach((t) => t.classList.remove("active"));
       tab.classList.add("active");
       $$(".panel").forEach((p) => p.classList.add("hidden"));
       $(`#panel-${tab.dataset.tab}`).classList.remove("hidden");
@@ -421,32 +463,30 @@
     if (btn) btn.classList.toggle("selected");
   });
 
-  $("#btn-preview-tone").addEventListener("click", () => {
-    playTone($("#alarm-tone").value, false);
-  });
+  $("#btn-preview-tone").addEventListener("click", () => playTone($("#alarm-tone").value, false));
 
   function resetAlarmForm() {
     $("#alarm-id").value = "";
-    $("#alarm-form-title").textContent = "Create Alarm";
-    $("#btn-save-alarm").textContent = "+ Save Alarm";
+    $("#alarm-form-title").textContent = "New Alarm";
+    $("#btn-save-alarm").textContent = "Set Alarm";
     $("#btn-cancel-edit").classList.add("hidden");
     $("#alarm-label").value = "";
     $("#alarm-snooze").value = "5";
+    $("#alarm-fade").checked = true;
     $$("#day-picker .day-btn").forEach((b) => b.classList.remove("selected"));
   }
-
   $("#btn-cancel-edit").addEventListener("click", resetAlarmForm);
 
   $("#alarm-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const id = $("#alarm-id").value;
-    const days = $$("#day-picker .day-btn.selected").map((b) => b.dataset.day);
     const payload = {
       time_hm: $("#alarm-time").value,
       label: $("#alarm-label").value.trim() || "Alarm",
       snooze_minutes: Number($("#alarm-snooze").value) || 5,
       tone: $("#alarm-tone").value,
-      days,
+      days: $$("#day-picker .day-btn.selected").map((b) => b.dataset.day),
+      fade_in: $("#alarm-fade").checked,
       enabled: true,
     };
     try {
@@ -455,7 +495,7 @@
         toast("Alarm updated");
       } else {
         await api("/api/alarms", { method: "POST", body: JSON.stringify(payload) });
-        toast("Alarm created");
+        toast("Alarm set");
       }
       resetAlarmForm();
       loadAlarmsAndSounds();
@@ -484,9 +524,8 @@
       $("#alarm-label").value = a.label;
       $("#alarm-snooze").value = a.snooze_minutes;
       $("#alarm-tone").value = a.tone;
-      $$("#day-picker .day-btn").forEach((b) =>
-        b.classList.toggle("selected", a.days.includes(b.dataset.day))
-      );
+      $("#alarm-fade").checked = Boolean(a.fade_in);
+      $$("#day-picker .day-btn").forEach((b) => b.classList.toggle("selected", a.days.includes(b.dataset.day)));
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   });
@@ -501,7 +540,7 @@
     loadAlarmsAndSounds();
   });
 
-  $("#input-sound-upload").addEventListener("change", async (e) => {
+  $("#input-sound-upload").addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -509,11 +548,7 @@
       try {
         const saved = await api("/api/sounds", {
           method: "POST",
-          body: JSON.stringify({
-            filename: file.name,
-            content_type: file.type || "audio/mpeg",
-            data_base64: reader.result,
-          }),
+          body: JSON.stringify({ filename: file.name, content_type: file.type || "audio/mpeg", data_base64: reader.result }),
         });
         await loadAlarmsAndSounds();
         $("#alarm-tone").value = `custom:${saved.filename}`;
@@ -528,15 +563,12 @@
   });
 
   $("#sound-list").addEventListener("click", async (e) => {
-    const playBtn = e.target.closest("[data-play-sound]");
-    if (playBtn) {
-      playTone(playBtn.dataset.playSound, false);
-      return;
-    }
-    const delBtn = e.target.closest("[data-del-sound]");
-    if (delBtn) {
-      await api(`/api/sounds/${delBtn.dataset.delSound}`, { method: "DELETE" });
-      toast("Sound removed");
+    const play = e.target.closest("[data-play-sound]");
+    if (play) return playTone(play.dataset.playSound, false);
+    const del = e.target.closest("[data-del-sound]");
+    if (del) {
+      await api(`/api/sounds/${del.dataset.delSound}`, { method: "DELETE" });
+      toast("Audio removed");
       loadAlarmsAndSounds();
     }
   });
@@ -548,7 +580,7 @@
     $("#ring-overlay").classList.add("hidden");
     state.activeRing = null;
     await api(`/api/alarms/${id}/snooze`, { method: "POST", body: "{}" });
-    toast("Alarm snoozed");
+    toast("Snoozed");
     loadAlarmsAndSounds();
   });
 
@@ -563,8 +595,8 @@
     loadAlarmsAndSounds();
   });
 
-  // Timer controls
-  $$("[data-preset-sec]").forEach((btn) => {
+  // Timer
+  $$("[data-preset-sec]").forEach((btn) =>
     btn.addEventListener("click", () => {
       clearInterval(timerInterval);
       timerInterval = null;
@@ -573,15 +605,9 @@
       $("#timer-m").value = Math.floor((secs % 3600) / 60);
       $("#timer-s").value = secs % 60;
       syncTimerFromInputs();
-    });
-  });
-
-  ["#timer-h", "#timer-m", "#timer-s"].forEach((sel) => {
-    $(sel).addEventListener("change", () => {
-      if (!timerInterval) syncTimerFromInputs();
-    });
-  });
-
+    })
+  );
+  ["#timer-h", "#timer-m", "#timer-s"].forEach((s) => $(s).addEventListener("change", () => { if (!timerInterval) syncTimerFromInputs(); }));
   $("#btn-timer-start").addEventListener("click", () => {
     if (timerInterval) return;
     if (timerRemaining <= 0) syncTimerFromInputs();
@@ -593,67 +619,52 @@
         clearInterval(timerInterval);
         timerInterval = null;
         playTone($("#timer-tone").value, false);
-        toast("⏳ Countdown timer finished!");
+        toast("Timer finished!");
       }
     }, 1000);
   });
+  $("#btn-timer-pause").addEventListener("click", () => { clearInterval(timerInterval); timerInterval = null; });
+  $("#btn-timer-reset").addEventListener("click", () => { clearInterval(timerInterval); timerInterval = null; stopAudio(); syncTimerFromInputs(); });
 
-  $("#btn-timer-pause").addEventListener("click", () => {
-    clearInterval(timerInterval);
-    timerInterval = null;
-  });
-
-  $("#btn-timer-reset").addEventListener("click", () => {
-    clearInterval(timerInterval);
-    timerInterval = null;
-    stopAudio();
-    syncTimerFromInputs();
-  });
-
-  // Stopwatch controls
+  // Stopwatch
   $("#btn-sw-start").addEventListener("click", () => {
     if (!swRunning) {
       swRunning = true;
       swStartMs = performance.now();
-      $("#btn-sw-start").textContent = "⏸ Pause";
+      $("#btn-sw-start").textContent = "Pause";
       $("#btn-sw-lap").disabled = false;
       renderStopwatch();
     } else {
       swRunning = false;
       swElapsedMs += performance.now() - swStartMs;
       cancelAnimationFrame(swRaf);
-      $("#btn-sw-start").textContent = "▶ Resume";
+      $("#btn-sw-start").textContent = "Resume";
     }
   });
-
   $("#btn-sw-lap").addEventListener("click", () => {
     const total = swRunning ? swElapsedMs + (performance.now() - swStartMs) : swElapsedMs;
-    const prevTotal = swLaps.length ? swLaps[swLaps.length - 1].total : 0;
-    swLaps.push({ num: swLaps.length + 1, split: total - prevTotal, total });
+    const prev = swLaps.length ? swLaps[swLaps.length - 1].total : 0;
+    swLaps.push({ num: swLaps.length + 1, split: total - prev, total });
     renderLaps();
   });
-
   $("#btn-sw-reset").addEventListener("click", () => {
     swRunning = false;
     cancelAnimationFrame(swRaf);
     swElapsedMs = 0;
     swLaps = [];
-    $("#btn-sw-start").textContent = "▶ Start";
+    $("#btn-sw-start").textContent = "Start";
     $("#btn-sw-lap").disabled = true;
     renderStopwatch();
     renderLaps();
   });
 
-  // World Clock controls
+  // World Clock
   $("#world-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
       await api("/api/world-cities", {
         method: "POST",
-        body: JSON.stringify({
-          label: $("#city-label").value.trim(),
-          timezone: $("#city-tz").value.trim(),
-        }),
+        body: JSON.stringify({ label: $("#city-label").value.trim(), timezone: $("#city-tz").value.trim() }),
       });
       $("#city-label").value = "";
       $("#city-tz").value = "";
@@ -663,19 +674,16 @@
       toast(err.message);
     }
   });
-
   $("#world-grid").addEventListener("click", async (e) => {
     const del = e.target.closest("[data-del-city]");
-    if (!del) return;
-    await api(`/api/world-cities/${del.dataset.delCity}`, { method: "DELETE" });
-    loadWorldCities();
+    if (del) {
+      await api(`/api/world-cities/${del.dataset.delCity}`, { method: "DELETE" });
+      loadWorldCities();
+    }
   });
 
-  // Pomodoro controls
-  $$(".pomo-mode").forEach((btn) =>
-    btn.addEventListener("click", () => setPomoMode(btn.dataset.pomo))
-  );
-
+  // Pomodoro
+  $$(".pomo-mode").forEach((b) => b.addEventListener("click", () => setPomoMode(b.dataset.pomo)));
   $("#btn-pomo-start").addEventListener("click", () => {
     if (pomoTimer) return;
     pomoTimer = setInterval(() => {
@@ -684,47 +692,49 @@
       if (pomoRemaining <= 0) {
         clearInterval(pomoTimer);
         pomoTimer = null;
-        playTone("gentle_chime", false);
+        playTone("soft_dawn", false);
         if (pomoMode === "focus") {
           pomoSessions += 1;
-          toast("🍅 Focus session complete! Time for a break.");
+          toast("Focus block complete — take a break.");
           setPomoMode(pomoSessions % 4 === 0 ? "long" : "short");
         } else {
-          toast("Break over — back to focus!");
+          toast("Break over — ready to focus.");
           setPomoMode("focus");
         }
       }
     }, 1000);
   });
-
-  $("#btn-pomo-pause").addEventListener("click", () => {
-    clearInterval(pomoTimer);
-    pomoTimer = null;
-  });
-
+  $("#btn-pomo-pause").addEventListener("click", () => { clearInterval(pomoTimer); pomoTimer = null; });
   $("#btn-pomo-reset").addEventListener("click", () => setPomoMode(pomoMode));
 
-  // Header toggles
+  // Header & Nightstand
   $("#btn-format").textContent = state.use24h ? "24H" : "12H";
   $("#btn-format").addEventListener("click", () => {
     state.use24h = !state.use24h;
-    localStorage.setItem("cp_24h", state.use24h ? "1" : "0");
+    localStorage.setItem("takt_24h", state.use24h ? "1" : "0");
     $("#btn-format").textContent = state.use24h ? "24H" : "12H";
     tickClocks();
     renderAlarms();
   });
 
-  const savedTheme = localStorage.getItem("cp_theme") || "dark";
-  document.documentElement.setAttribute("data-theme", savedTheme);
-  $("#btn-theme").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("takt_theme", theme);
+    $("#btn-theme").innerHTML = theme === "dark" ? SVG.sun : SVG.moon;
+  }
+  applyTheme(localStorage.getItem("takt_theme") || "light");
   $("#btn-theme").addEventListener("click", () => {
-    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("cp_theme", next);
-    $("#btn-theme").textContent = next === "dark" ? "☀️" : "🌙";
+    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
   });
 
-  // Boot
+  function toggleNightstand(on) {
+    document.body.classList.toggle("nightstand", on);
+    $("#btn-exit-nightstand").classList.toggle("hidden", !on);
+    if (on) applyTheme("dark");
+  }
+  $("#btn-nightstand").addEventListener("click", () => toggleNightstand(true));
+  $("#btn-exit-nightstand").addEventListener("click", () => toggleNightstand(false));
+
   renderTimer();
   renderPomo();
   tickClocks();
